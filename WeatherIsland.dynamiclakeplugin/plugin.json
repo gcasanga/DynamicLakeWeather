@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "identifier": "com.gcasanga.plugins.weather-island",
+  "name": "Weather Island",
+  "version": "1.1.0",
+  "developerName": "gcasanga",
+  "description": "Live weather in DynamicLake with a pinned side capsule next to the Dynamic Island, Apple Weather-style expanded Lake (hourly forecast + sunrise/sunset + feels like bar + Open Weather), and free Open-Meteo data.",
+  "executable": "weather-island",
+  "arguments": [],
+  "icon": "icon.png",
+  "autoStart": true,
+  "permissions": [
+    "location"
+  ],
+  "lake": {
+    "size": "normal",
+    "clickLake": true,
+    "glance": {
+      "systemImage": "cloud.sun.fill",
+      "temporary": false
+    }
+  },
+  "settings": [
+    {
+      "id": "pinMode",
+      "type": "select",
+      "title": "Display Mode",
+      "description": "Pinned Next to Island stays fixed in the side capsule whenever music, battery, or other activities occupy the main island.",
+      "systemImage": "pin.fill",
+      "tint": "cyan",
+      "options": [
+        {
+          "title": "Pinned Next to Island",
+          "systemImage": "capsule.portrait.fill"
+        },
+        {
+          "title": "Main Island",
+          "systemImage": "rectangle.fill"
+        }
+      ],
+      "default": "Pinned Next to Island"
+    },
+    {
+      "id": "capsuleStyle",
+      "type": "select",
+      "title": "Side Capsule Content",
+      "description": "What to show in the pinned capsule next to the Dynamic Island.",
+      "systemImage": "thermometer.medium",
+      "tint": "orange",
+      "options": [
+        {
+          "title": "Temperature",
+          "systemImage": "thermometer.sun.fill"
+        },
+        {
+          "title": "Weather Icon",
+          "systemImage": "cloud.sun.fill"
+        }
+      ],
+      "default": "Temperature"
+    },
+    {
+      "id": "city",
+      "type": "select",
+      "title": "Location",
+      "description": "Auto uses macOS Location via DynamicLake; pick a city if you prefer manual location.",
+      "systemImage": "location.fill",
+      "tint": "blue",
+      "options": [
+        "Auto (Location)",
+        "Madrid",
+        "Tres Cantos",
+        "Barcelona",
+        "Valencia",
+        "Buenos Aires",
+        "Bogotá",
+        "Ciudad de México",
+        "Santiago",
+        "Lima",
+        "Miami",
+        "New York",
+        "London",
+        "Paris",
+        "Tokyo"
+      ],
+      "default": "Auto (Location)"
+    },
+    {
+      "id": "units",
+      "type": "select",
+      "title": "Units",
+      "systemImage": "thermometer",
+      "tint": "yellow",
+      "options": [
+        "°C (Celsius)",
+        "°F (Fahrenheit)"
+      ],
+      "default": "°C (Celsius)"
+    },
+    {
+      "id": "refreshMinutes",
+      "type": "slider",
+      "title": "Refresh Interval",
+      "description": "How often weather updates automatically.",
+      "systemImage": "arrow.clockwise",
+      "tint": "cyan",
+      "min": 10,
+      "max": 60,
+      "step": 5,
+      "suffix": "min",
+      "default": 15
+    }
+  ]
+}
