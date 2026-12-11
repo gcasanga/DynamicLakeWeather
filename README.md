@@ -1,5 +1,7 @@
 # Weather Island — DynamicLake Plugin
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-gcasanga-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/gcasanga)
+
 ![Compact Live Activity & Pinned Side Capsule](screenshots/live-activity.png)
 ![Sneak Peek](screenshots/sneak-peek.png)
 
@@ -31,6 +33,12 @@ Automatically localizes to **English** or **Spanish** based on your macOS system
 1. Download and unzip `WeatherIsland-1.1.0.zip` (or run `./build.sh`).
 2. Open **DynamicLake Pro / Playground → Settings → Plugins → + Install Local**.
 3. Select `WeatherIsland.dynamiclakeplugin`.
+
+## Support / Apoyar
+
+If you find this plugin useful, consider supporting its development:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-gcasanga-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/gcasanga)
 
 ## License
 
