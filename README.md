@@ -1,5 +1,8 @@
 # Weather Island — DynamicLake Plugin
 
+![Compact Live Activity & Pinned Side Capsule](screenshots/live-activity.png)
+![Sneak Peek](screenshots/sneak-peek.png)
+
 Live macOS weather plugin for [DynamicLake](https://www.dynamiclake.com) with a **pinned side capsule** next to the Dynamic Island and an **Apple Weather-style expanded Lake** featuring hourly forecast, automatic sunrise/sunset insertion, feels-like range bar, and an **Open Weather** shortcut.
 
 Automatically localizes to **English** or **Spanish** based on your macOS system language. Uses free **Open-Meteo** and **BigDataCloud** reverse geocoding (zero API keys required).
