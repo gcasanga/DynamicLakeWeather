@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "identifier": "com.gcasanga.plugins.weather-island",
   "name": "Weather Island",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "developerName": "gcasanga",
   "description": "Live weather in DynamicLake with a pinned side capsule next to the Dynamic Island, Apple Weather-style expanded Lake (hourly forecast + sunrise/sunset + feels like bar + Open Weather), and free Open-Meteo data.",
   "executable": "weather-island",
@@ -25,20 +25,20 @@
       "id": "pinMode",
       "type": "select",
       "title": "Display Mode",
-      "description": "Pinned Next to Island stays fixed in the side capsule whenever music, battery, or other activities occupy the main island.",
+      "description": "Always Visible (Normal priority) keeps Weather constantly in the bar or side capsule; Low Priority yields when 2+ other activities are active.",
       "systemImage": "pin.fill",
       "tint": "cyan",
       "options": [
         {
-          "title": "Pinned Next to Island",
-          "systemImage": "capsule.portrait.fill"
+          "title": "Main Island (Always Visible)",
+          "systemImage": "rectangle.fill"
         },
         {
-          "title": "Main Island",
-          "systemImage": "rectangle.fill"
+          "title": "Pinned Next to Island (Low Priority)",
+          "systemImage": "capsule.portrait.fill"
         }
       ],
-      "default": "Pinned Next to Island"
+      "default": "Main Island (Always Visible)"
     },
     {
       "id": "capsuleStyle",

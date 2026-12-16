@@ -161,7 +161,7 @@ struct WeatherData: Equatable {
 struct PluginSettings: Equatable {
     var city: String = "Auto (Location)"
     var units: String = "°C (Celsius)"
-    var pinMode: String = "Pinned Next to Island"
+    var pinMode: String = "Main Island (Always Visible)"
     var capsuleStyle: String = "Temperature"
     var refreshMinutes: Int = 15
 
@@ -175,7 +175,7 @@ struct PluginSettings: Equatable {
 
     var apiPriority: String {
         let lower = pinMode.lowercased()
-        return (lower.contains("main") || lower.contains("principal")) ? "normal" : "low"
+        return (lower.contains("main") || lower.contains("principal") || lower.contains("always")) ? "normal" : "low"
     }
 }
 
@@ -901,7 +901,9 @@ final class WeatherController {
     private var lastWeather: WeatherData?
     private var lastSettings: PluginSettings?
     private var lastFetchDate: Date?
+    private var lastGPS: (lat: Double, lon: Double)?
     private var locationPermissionAsked = false
+    private var locationTimeoutWorkItem: DispatchWorkItem?
 
     init(socketPath: String) {
         self.client = DynamicLakeSocketClient(socketPath: socketPath)
@@ -936,9 +938,22 @@ final class WeatherController {
         }
     }
 
+    func systemDidWake() {
+        queue.asyncAfter(deadline: .now() + 4.0) { [weak self] in
+            guard let self = self, !self.isStopping else { return }
+            // Re-assert activity after macOS wake so Weather never vanishes after sleep
+            self.isActivityActive = false
+            if let cached = self.lastWeather {
+                self.pushWeather(cached, forceUpdate: true)
+            }
+            self.ensureConnectedAndRefresh(forceFetch: true)
+        }
+    }
+
     func shutdown() {
         queue.sync {
             isStopping = true
+            locationTimeoutWorkItem?.cancel()
             if isActivityActive && client.isConnected {
                 _ = client.send(PayloadBuilder.dismissCommand(requestID: nextID("dismiss")))
                 isActivityActive = false
@@ -960,23 +975,34 @@ final class WeatherController {
     private func handleIncoming(_ msg: [String: Any]) {
         guard let type = msg["type"] as? String else { return }
 
+        if type == "error" {
+            // If DynamicLake cleared our activity or rejected getLocation, recover cleanly
+            queue.async {
+                if self.isActivityActive {
+                    self.isActivityActive = false
+                    if let cached = self.lastWeather {
+                        self.pushWeather(cached, forceUpdate: true)
+                    }
+                }
+            }
+            return
+        }
+
         if type == "response" {
             let perm = msg["permission"] as? String
             let status = msg["permissionStatus"] as? String
             if perm == "location" {
                 queue.async {
+                    self.locationTimeoutWorkItem?.cancel()
                     if let loc = msg["location"] as? [String: Any],
                        let lat = loc["latitude"] as? Double,
                        let lon = loc["longitude"] as? Double {
+                        self.lastGPS = (lat, lon)
                         self.fetchWeather(lat: lat, lon: lon, explicitCityName: nil, isGPS: true)
                     } else if status == "granted" {
-                        _ = self.client.send([
-                            "schemaVersion": 1,
-                            "requestID": self.nextID("getloc"),
-                            "type": "getLocation"
-                        ])
+                        self.requestLocationWithTimeout()
                     } else {
-                        self.fetchFallbackCity()
+                        self.fetchCachedOrFallbackCity()
                     }
                 }
             }
@@ -1012,6 +1038,29 @@ final class WeatherController {
         }
     }
 
+    private func requestLocationWithTimeout() {
+        locationTimeoutWorkItem?.cancel()
+        _ = client.send([
+            "schemaVersion": 1,
+            "requestID": nextID("getloc"),
+            "type": "getLocation"
+        ])
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self = self, !self.isStopping else { return }
+            self.fetchCachedOrFallbackCity()
+        }
+        locationTimeoutWorkItem = timeout
+        queue.asyncAfter(deadline: .now() + 4.0, execute: timeout)
+    }
+
+    private func fetchCachedOrFallbackCity() {
+        if let gps = lastGPS {
+            fetchWeather(lat: gps.lat, lon: gps.lon, explicitCityName: nil, isGPS: true)
+        } else {
+            fetchFallbackCity()
+        }
+    }
+
     private func ensureConnectedAndRefresh(forceFetch: Bool) {
         guard !isStopping else { return }
         if !client.isConnected {
@@ -1040,14 +1089,10 @@ final class WeatherController {
                         "permission": "location"
                     ])
                 } else {
-                    _ = client.send([
-                        "schemaVersion": 1,
-                        "requestID": nextID("getloc"),
-                        "type": "getLocation"
-                    ])
+                    requestLocationWithTimeout()
                 }
             } else {
-                fetchFallbackCity()
+                fetchCachedOrFallbackCity()
             }
         } else {
             if let preset = CityPreset.presets[settings.city] {
@@ -1172,6 +1217,14 @@ let sigInt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
 signal(SIGINT, SIG_IGN)
 sigInt.setEventHandler { controller.shutdown(); exit(0) }
 sigInt.resume()
+
+NSWorkspace.shared.notificationCenter.addObserver(
+    forName: NSWorkspace.didWakeNotification,
+    object: nil,
+    queue: .main
+) { _ in
+    controller.systemDidWake()
+}
 
 let timer = Timer(timeInterval: 5.0, repeats: true) { _ in
     controller.tick()
