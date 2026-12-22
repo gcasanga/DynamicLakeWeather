@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "identifier": "com.gcasanga.plugins.weather-island",
   "name": "Weather Island",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "developerName": "gcasanga",
   "description": "Live weather in DynamicLake with a pinned side capsule next to the Dynamic Island, Apple Weather-style expanded Lake (hourly forecast + sunrise/sunset + feels like bar + Open Weather), and free Open-Meteo data.",
   "executable": "weather-island",

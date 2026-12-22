@@ -904,6 +904,8 @@ final class WeatherController {
     private var lastGPS: (lat: Double, lon: Double)?
     private var locationPermissionAsked = false
     private var locationTimeoutWorkItem: DispatchWorkItem?
+    private var errorBackoffSeconds: Double = 2.0
+    private var errorRetryWorkItem: DispatchWorkItem?
 
     init(socketPath: String) {
         self.client = DynamicLakeSocketClient(socketPath: socketPath)
@@ -922,18 +924,20 @@ final class WeatherController {
 
     func tick() {
         queue.async {
-            let changed = self.settingsStore.reloadIfChanged()
-            let interval = TimeInterval(self.settingsStore.current.refreshMinutes * 60)
-            let stale = (self.lastFetchDate == nil) || (Date().timeIntervalSince(self.lastFetchDate!) >= interval)
-            if changed {
-                let cityChanged = (self.lastSettings?.city != self.settingsStore.current.city)
-                if cityChanged || stale {
+            autoreleasepool {
+                let changed = self.settingsStore.reloadIfChanged()
+                let interval = TimeInterval(self.settingsStore.current.refreshMinutes * 60)
+                let stale = (self.lastFetchDate == nil) || (Date().timeIntervalSince(self.lastFetchDate!) >= interval)
+                if changed {
+                    let cityChanged = (self.lastSettings?.city != self.settingsStore.current.city)
+                    if cityChanged || stale {
+                        self.ensureConnectedAndRefresh(forceFetch: true)
+                    } else if let weather = self.lastWeather {
+                        self.pushWeather(weather, forceUpdate: true)
+                    }
+                } else if stale {
                     self.ensureConnectedAndRefresh(forceFetch: true)
-                } else if let weather = self.lastWeather {
-                    self.pushWeather(weather, forceUpdate: true)
                 }
-            } else if stale {
-                self.ensureConnectedAndRefresh(forceFetch: true)
             }
         }
     }
@@ -954,6 +958,7 @@ final class WeatherController {
         queue.sync {
             isStopping = true
             locationTimeoutWorkItem?.cancel()
+            errorRetryWorkItem?.cancel()
             if isActivityActive && client.isConnected {
                 _ = client.send(PayloadBuilder.dismissCommand(requestID: nextID("dismiss")))
                 isActivityActive = false
@@ -966,6 +971,8 @@ final class WeatherController {
         queue.async { [weak self] in
             guard let self = self, !self.isStopping else { return }
             self.isActivityActive = false
+            self.errorRetryWorkItem?.cancel()
+            self.errorBackoffSeconds = 2.0
             self.queue.asyncAfter(deadline: .now() + 2.0) { [weak self] in
                 self?.ensureConnectedAndRefresh(forceFetch: false)
             }
@@ -975,15 +982,37 @@ final class WeatherController {
     private func handleIncoming(_ msg: [String: Any]) {
         guard let type = msg["type"] as? String else { return }
 
+        if type == "ok" {
+            queue.async { self.errorBackoffSeconds = 2.0 }
+            return
+        }
+
         if type == "error" {
-            // If DynamicLake cleared our activity or rejected getLocation, recover cleanly
+            let reqID = (msg["requestID"] as? String) ?? ""
+            let errText = ((msg["error"] as? String) ?? "").lowercased()
+            // Never spin-retry on lake, permission, location, or rate-limit errors.
+            let isMissingActivityError = reqID.hasPrefix("update-") && (
+                errText.contains("not found") ||
+                errText.contains("unknown") ||
+                errText.contains("no active") ||
+                errText.contains("does not exist")
+            )
+            guard isMissingActivityError else { return }
+
             queue.async {
-                if self.isActivityActive {
-                    self.isActivityActive = false
-                    if let cached = self.lastWeather {
+                guard !self.isStopping, self.isActivityActive else { return }
+                self.isActivityActive = false
+                self.errorRetryWorkItem?.cancel()
+                let delay = self.errorBackoffSeconds
+                self.errorBackoffSeconds = min(60.0, self.errorBackoffSeconds * 2.0)
+                let retry = DispatchWorkItem { [weak self] in
+                    autoreleasepool {
+                        guard let self = self, !self.isStopping, let cached = self.lastWeather else { return }
                         self.pushWeather(cached, forceUpdate: true)
                     }
                 }
+                self.errorRetryWorkItem = retry
+                self.queue.asyncAfter(deadline: .now() + delay, execute: retry)
             }
             return
         }
